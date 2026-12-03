@@ -13,6 +13,12 @@ local MAX_TEXT = 3000
 local MAX_TABLE_ENTRIES = 40
 local MAX_COMBAT_RUNS = 3
 local MAX_TRACE = 300
+local MAX_INCIDENTS = 50
+local DISABLING_DIALOGS = {
+	ADDON_ACTION_FORBIDDEN = true,
+	ADDON_PERFORMANCE_SPECIFIC_ERROR = true,
+	ADDON_PERFORMANCE_OVERALL_ERROR = true,
+}
 local PREFIX = "|cff33ff99DevKit|r"
 
 local db, session
@@ -137,10 +143,58 @@ local function listAddOns()
 	return list
 end
 
+-- Addons that are installed but did not load, with the client's reason ("DISABLED", ...).
+local function listNotLoaded()
+	local list = {}
+	for i = 1, C_AddOns.GetNumAddOns() do
+		local name, _, _, _, reason = C_AddOns.GetAddOnInfo(i)
+		if name and not C_AddOns.IsAddOnLoaded(i) then
+			list[#list + 1] = name .. " " .. tostring(reason or "not loaded yet")
+		end
+	end
+	return list
+end
+
+-- Rare events worth keeping longer than five sessions: an addon being disabled, and the
+-- Blizzard dialogs that offer to disable one. Kept apart from the sessions for that reason.
+local function incident(kind, detail, stackLevel)
+	if not db then
+		return
+	end
+	local list = db.incidents
+	list[#list + 1] = {
+		kind = kind,
+		detail = clean(detail),
+		at = now(),
+		inCombat = InCombatLockdown() and true or false,
+		stack = clean(debugstack(stackLevel or 2)),
+	}
+	while #list > MAX_INCIDENTS do
+		table.remove(list, 1)
+	end
+end
+
+local function watchDisabling()
+	hooksecurefunc(C_AddOns, "DisableAddOn", function(name, character)
+		incident("DisableAddOn", tostring(name) .. " for " .. tostring(character or "all characters"), 3)
+	end)
+	hooksecurefunc("StaticPopup_Show", function(which, textArg)
+		if DISABLING_DIALOGS[which] then
+			incident("dialog " .. which, textArg, 3)
+		end
+	end)
+end
+
 local function startSession()
 	ForeverDevKitDB = ForeverDevKitDB or {}
 	db = ForeverDevKitDB
 	db.sessions = db.sessions or {}
+	db.incidents = db.incidents or {}
+	-- A hook that fails must not cost the rest of the kit.
+	local ok, problem = pcall(watchDisabling)
+	if not ok then
+		incident("watchDisabling failed", problem)
+	end
 
 	local version, build, buildDate, interface = GetBuildInfo()
 	session = {
@@ -173,6 +227,7 @@ function handlers.PLAYER_LOGIN()
 	local _, classFile = UnitClass("player")
 	session.character = string.format("level %s %s", tostring(UnitLevel("player")), tostring(classFile))
 	session.addons = listAddOns()
+	session.notLoaded = listNotLoaded()
 end
 
 function handlers.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
@@ -203,6 +258,7 @@ local function onBlocked(event, addonName, protectedFunction)
 			stack = clean(debugstack(3)),
 		}
 	end
+	incident(event, tostring(clean(addonName)) .. " -> " .. tostring(clean(protectedFunction)), 4)
 end
 
 function handlers.ADDON_ACTION_BLOCKED(...)

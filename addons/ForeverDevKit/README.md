@@ -16,9 +16,12 @@ Output: `WTF\Account\<account>\SavedVariables\ForeverDevKit.lua`, written by the
 | `blocked` | `ADDON_ACTION_BLOCKED` / `ADDON_ACTION_FORBIDDEN` events with a stack |
 | `trace` | The events listed in `ns.watchEvents` (`Probes.lua`), in order, with time and arguments (first 300) |
 | `probes` | Results of the expressions in `Probes.lua`, keyed `"<id>@<login|combat|manual>"` |
+| `notLoaded` | Installed addons that did not load, with the client's reason (`DISABLED`, ...) |
 | `snapshotFailed` | Set only if copying the errors itself failed |
 
-It does not replace the error handler, hook anything, or write to any Blizzard table.
+`ForeverDevKitDB.incidents` (last 50, oldest first, not tied to a session) records every `C_AddOns.DisableAddOn` call with its caller's stack, the Blizzard dialogs that offer to disable an addon (`ADDON_ACTION_FORBIDDEN`, `ADDON_PERFORMANCE_SPECIFIC_ERROR`, `ADDON_PERFORMANCE_OVERALL_ERROR`), and blocked actions. It answers "what disabled this addon?" after the session itself has rotated out.
+
+It does not replace the error handler or write to any Blizzard table. Its only hooks are `hooksecurefunc` on `C_AddOns.DisableAddOn` and `StaticPopup_Show`, for the incident list.
 
 ## Probes
 
@@ -42,3 +45,5 @@ No settings.
 ## Status
 
 Confirmed in game on 2026-11-25 (build 71091): session recording, login and combat probes, the event trace, and Lua error capture (a deliberate `/fdk error` was saved with message, file:line and stack). Blocked-action capture has not been exercised, because nothing has been blocked yet.
+
+0.2.0 (2026-12-02): `incidents` and `notLoaded` added after AuctionSuffixPrice was found disabled for every character with no record of why. Seen loading in game on 2026-12-02 and 2026-12-03 (both lists are saved, and stayed empty over sessions with no incident); a real incident has not been captured yet.
