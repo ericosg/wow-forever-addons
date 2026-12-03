@@ -2,7 +2,7 @@
 ## Title: Character Journal
 ## Notes: Saves a readable record of your character (gear, bags, bank, quests, stats, auction searches) to disk.
 ## Author: Eric
-## Version: 0.2.5
+## Version: 0.2.7
 ## OptionalDeps: AuctionStatFilter
 ## SavedVariables: CharacterJournalDB
 

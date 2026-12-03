@@ -43,11 +43,18 @@ function ns.TooltipLines(data)
 	return lines
 end
 
--- "+9 Agility, +9 Intellect, 120 Armor" from tooltip lines; "" when it has none.
+-- "+9 Agility, +9 Intellect, 120 Armor" from tooltip lines; "" when it has none. A weapon also
+-- keeps its damage range and speed ("24 - 46 Damage / Speed 2.80"), which decide how hard one
+-- hit lands when two weapons have the same damage per second.
 function ns.StatSummary(lines)
 	local found = {}
 	for _, line in ipairs(lines or {}) do
-		if line:match("^[%+%-]%d+ %a") or line:match("^%d+ Armor$") or line:match("^%(?[%d%.]+ damage per second%)?$") then
+		if
+			line:match("^[%+%-]%d+ %a")
+			or line:match("^%d+ Armor$")
+			or line:match("^%(?[%d%.]+ damage per second%)?$")
+			or line:match("^[%d%.]+ %- [%d%.]+ .*Damage / ")
+		then
 			found[#found + 1] = line
 		end
 	end

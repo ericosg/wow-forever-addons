@@ -14,6 +14,8 @@
 --                        (a profession's name lists all of it, "| known" the known ones)
 --   journal [n] | loot [n]   the last n entries (default 40)
 --   ah [list|n]          auction searches: list them, or show the nth newest (default 1)
+--   listings [text]      individual auctions of items opened in the browse list (buyout,
+--                        time left, seller); with <text>, only items whose name contains it
 --   owned                the character's own auctions
 --   errors               sections the addon could not read
 --   dump <dotted.path>   any part of the record, raw
@@ -360,6 +362,23 @@ function commands.ah()
 	)
 	for _, row in ipairs(search.rows or {}) do
 		print(" " .. row)
+	end
+end
+
+function commands.listings()
+	local listings = (char.auction or {}).listings
+	if not listings or #listings == 0 then
+		print("no item opened in the browse list yet (click a row to see its auctions)")
+		return
+	end
+	local want = arg1 and arg1:lower()
+	for _, item in ipairs(listings) do
+		if not want or tostring(item.name):lower():find(want, 1, true) then
+			print(string.format("%s (%s) at %s: %s auctions", tostring(item.name), tostring(item.key), tostring(item.at), tostring(item.total)))
+			for _, row in ipairs(item.rows or {}) do
+				print(" " .. row)
+			end
+		end
 	end
 end
 

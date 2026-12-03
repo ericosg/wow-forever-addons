@@ -1,13 +1,15 @@
 local _, ns = ...
 
--- Auction house: what was searched for and what the Buy tab then showed, plus the
--- character's own auctions. Everything here observes. Blizzard's frames are hooked with
+-- Auction house: what was searched for and what the Buy tab then showed, the individual
+-- auctions of any item that was opened, plus the character's own auctions. Everything here observes. Blizzard's frames are hooked with
 -- hooksecurefunc and only read, so it works next to any addon that filters the list
 -- (AuctionStatFilter): what is saved is the list as shown, after such filtering.
 
 local SEARCH_LIMIT = 15 -- searches kept
 local ROW_LIMIT = 400 -- rows kept per search
 local CAPTURE_DELAY = 1 -- seconds; pages and item data arrive in bursts
+local LISTING_LIMIT = 40 -- items whose individual auctions are kept
+local LISTING_ROW_LIMIT = 50 -- auctions kept per item
 
 local events = ns.events
 local browseFrame
@@ -211,6 +213,56 @@ local function readOwned()
 		end
 	end
 	char.auction.owned = { at = ns.Now(), auctions = owned }
+end
+
+-- The individual auctions of one item, which Blizzard loads when a row of the browse list
+-- is opened. Only these carry the time left and the seller; the browse list does not.
+-- Rows: "buyout in copper | quantity | time left | sellers".
+local function readListings(itemKey)
+	local char = ns.Character()
+	if not char or type(itemKey) ~= "table" or not itemKey.itemID then
+		return
+	end
+	local bands = {}
+	for name, value in pairs(Enum.AuctionHouseTimeLeftBand) do
+		bands[value] = name
+	end
+	local rows = {}
+	local count = C_AuctionHouse.GetNumItemSearchResults(itemKey) or 0
+	for index = 1, math.min(count, LISTING_ROW_LIMIT) do
+		local info = C_AuctionHouse.GetItemSearchResultInfo(itemKey, index)
+		if info then
+			rows[#rows + 1] = table.concat({
+				tostring(info.buyoutAmount or info.bidAmount or info.minBid or "?"),
+				tostring(info.quantity or 1),
+				tostring(bands[info.timeLeft] or info.timeLeft or "?"),
+				type(info.owners) == "table" and table.concat(info.owners, ", ") or "",
+			}, " | ")
+		end
+	end
+	if type(char.auction.listings) ~= "table" then
+		char.auction.listings = {}
+	end
+	local listings = char.auction.listings
+	local key = itemKey.itemID .. ":" .. (itemKey.itemLevel or 0) .. ":" .. (itemKey.itemSuffix or 0)
+	-- One entry per item: looking at it again replaces what was seen before.
+	for index = #listings, 1, -1 do
+		if listings[index].key == key then
+			table.remove(listings, index)
+		end
+	end
+	listings[#listings + 1] = { at = ns.Now(), key = key, name = rowName(itemKey), total = count, rows = rows }
+	while #listings > LISTING_LIMIT do
+		table.remove(listings, 1)
+	end
+end
+
+function events.ITEM_SEARCH_RESULTS_UPDATED(itemKey)
+	local ok, problem = pcall(readListings, itemKey)
+	local char = ns.Character()
+	if char and not ok then
+		char.errors.auctionListings = ns.Now() .. " " .. tostring(problem)
+	end
 end
 
 function events.OWNED_AUCTIONS_UPDATED()

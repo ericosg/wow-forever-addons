@@ -268,7 +268,9 @@ t.check(#char.auction.searches == 15, "only the most recent searches are kept (g
 
 -- A suffixed weapon: the key tooltip has no suffix stats, the sample link does.
 t.fake(env.C_TooltipInfo, "GetItemKey", function()
-	return tooltip("Trueshot Bow of the Falcon", "(18.2 damage per second)")
+	local bowTooltip = tooltip("Trueshot Bow of the Falcon", "36 - 68 Damage", "(18.2 damage per second)")
+	bowTooltip.lines[2].rightText = "Speed 2.90"
+	return bowTooltip
 end)
 t.fake(env.C_Item, "GetItemStats", function()
 	return { ITEM_MOD_AGILITY_SHORT = 3, ITEM_MOD_INTELLECT_SHORT = 3 }
@@ -277,8 +279,30 @@ all[1] = { itemKey = { itemID = 4087, itemLevel = 41, itemSuffix = 14304 }, minP
 search("bow")
 local bow = char.auction.searches[#char.auction.searches].rows[1]
 t.check(
-	bow:find("(18.2 damage per second), +3 Agility, +3 Intellect", 1, true) ~= nil,
-	"suffix stats missing from the key tooltip come from the sample link (got " .. bow .. ")"
+	bow:find("36 - 68 Damage / Speed 2.90, (18.2 damage per second), +3 Agility, +3 Intellect", 1, true) ~= nil,
+	"a weapon row has its damage range and speed, and suffix stats from the sample link (got " .. bow .. ")"
+)
+
+-- Opening a row loads the item's individual auctions, which carry time left and seller.
+local bowKey = { itemID = 4087, itemLevel = 41, itemSuffix = 14304 }
+t.fake(env.Enum, "AuctionHouseTimeLeftBand", { Short = 0, Medium = 1, Long = 2, VeryLong = 3 })
+t.fake(env.C_AuctionHouse, "GetNumItemSearchResults", function()
+	return 2
+end)
+t.fake(env.C_AuctionHouse, "GetItemSearchResultInfo", function(_, index)
+	return { buyoutAmount = 10000 + index, quantity = 1, timeLeft = 2, owners = { "Seller Name" } }
+end)
+t.fire("ITEM_SEARCH_RESULTS_UPDATED", bowKey)
+t.fire("ITEM_SEARCH_RESULTS_UPDATED", bowKey)
+local listings = char.auction.listings
+t.check(
+	#listings == 1
+		and listings[1].key == "4087:41:14304"
+		and listings[1].total == 2
+		and listings[1].rows[2] == "10002 | 1 | Long | Seller Name",
+	"an opened item saves its auctions once, with buyout, time left and seller (got "
+		.. tostring(listings[1] and listings[1].rows[2])
+		.. ")"
 )
 
 t.check(ns.DescribeItem(oreLink, glovesTooltip).slot == nil, "an item that cannot be worn has no slot")
