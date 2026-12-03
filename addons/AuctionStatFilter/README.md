@@ -32,7 +32,7 @@ The line under the button reports what happened: how many of the loaded items ar
 
 ## Settings
 
-Saved in `AuctionStatFilterDB`: `minimums` (per stat), `debug`, and `debugLog` (the tooltip text and stats read for the first 80 new items of the latest search, for diagnosing wrong results).
+Saved in `AuctionStatFilterDB`: `minimums` (per stat), `debug`, and `debugLog` (the tooltip text and stats read for the first 80 new items of the latest search, for diagnosing wrong results). With debug on, `lastSearch` also holds the rows the filter currently shows (up to 400), one line each: name, slot, required level, stats, cheapest price in copper, quantity. Added in 0.1.1 and verified in game on 2026-12-03 (a 42-row filtered search was saved with names, armor type, stats and prices). [CharacterJournal](../CharacterJournal) keeps the last 15 searches without needing debug on.
 
 ## Status
 

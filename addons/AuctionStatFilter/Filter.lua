@@ -13,6 +13,7 @@ local _, ns = ...
 -- the whole search and not just the first page.
 
 local REFILTER_DELAY = 0.2
+local SHOWN_LOG_LIMIT = 400
 
 local applied = {} -- minimums in force for the current search
 local browseFrame
@@ -36,6 +37,97 @@ local function sameMinimums(a, b)
 	return true
 end
 
+-- With debug on, what the filtered list shows is saved as one line per row
+-- ("name | slot | required level | stats | cheapest price in copper | quantity"), so the
+-- list can be read from AuctionStatFilterDB.lastSearch after a /reload.
+local lastQuery -- what Blizzard's search bar sent for the current search; see describeQuery
+
+-- The search as the user set it up: name text, level range, category path and the ticked
+-- entries of the Filter menu. Read-only; nothing about the query is changed.
+local function describeQuery(searchString, minLevel, maxLevel, filtersArray)
+	local query = { text = searchString or "", minLevel = minLevel or 0, maxLevel = maxLevel or 0 }
+
+	local names = {}
+	local list = AuctionHouseFrame.CategoriesList
+	local level = AuctionCategories
+	for _, index in ipairs({ list:GetSelectedCategory() }) do
+		local category = level and level[index]
+		if not category then
+			break
+		end
+		names[#names + 1] = tostring(category.name)
+		level = category.subCategories
+	end
+	query.category = table.concat(names, " > ")
+
+	local filterNames = {}
+	for name, value in pairs(Enum.AuctionHouseFilter) do
+		filterNames[value] = name
+	end
+	local filters = {}
+	for _, value in ipairs(filtersArray or {}) do
+		filters[#filters + 1] = filterNames[value] or tostring(value)
+	end
+	table.sort(filters)
+	query.filters = table.concat(filters, ", ")
+
+	local minimums = {}
+	for _, stat in ipairs(ns.STATS) do
+		if ns.db.minimums[stat.key] then
+			minimums[#minimums + 1] = stat.label .. " " .. ns.db.minimums[stat.key]
+		end
+	end
+	query.minimums = table.concat(minimums, ", ")
+	return query
+end
+
+local function saveShown(matches, status)
+	local rows = {}
+	for index = 1, math.min(#matches, SHOWN_LOG_LIMIT) do
+		local result = matches[index]
+		local key = result.itemKey
+		local link = C_AuctionHouse.GetItemKeySampleLink(key)
+		local name = type(link) == "string" and link:match("%[(.-)%]") or nil
+		if not name or name == "" then
+			local info = C_AuctionHouse.GetItemKeyInfo(key)
+			name = info and info.itemName
+		end
+		if not name or name == "" then
+			name = C_Item.GetItemNameByID(key.itemID)
+		end
+		if not name or name == "" then
+			name = "item " .. key.itemID
+		end
+		local _, _, subType, equipLoc = C_Item.GetItemInfoInstant(key.itemID)
+		-- Leather, Mail, Staves...: the slot alone does not say who can wear it.
+		equipLoc = tostring(equipLoc or "?") .. " " .. tostring(subType or "?")
+		local found = {}
+		for _, stat in ipairs(ns.STATS) do
+			local amount = (ns.GetStats(key) or {})[stat.key]
+			if amount then
+				found[#found + 1] = stat.label .. " " .. amount
+			end
+		end
+		rows[index] = table.concat({
+			name,
+			tostring(equipLoc or "?"),
+			tostring(C_AuctionHouse.GetItemKeyRequiredLevel(key) or "?"),
+			table.concat(found, ", "),
+			tostring(result.minPrice or "?"),
+			tostring(result.totalQuantity or "?"),
+		}, " | ")
+	end
+	ns.db.lastSearch = {
+		at = date("%Y-%m-%d %H:%M:%S"),
+		shown = status.shown,
+		total = status.total,
+		pending = status.pending,
+		complete = status.complete,
+		query = lastQuery,
+		rows = rows,
+	}
+end
+
 local function apply()
 	if not browseFrame then
 		return
@@ -54,6 +146,9 @@ local function apply()
 			browseFrame.browseResults = unfiltered
 			browseFrame.ItemList:RefreshScrollFrame()
 		end
+		if ns.db.debug then
+			pcall(saveShown, unfiltered, status)
+		end
 	else
 		local matches = {}
 		for _, result in ipairs(unfiltered) do
@@ -68,6 +163,10 @@ local function apply()
 		filterApplied = true
 		browseFrame.browseResults = matches
 		browseFrame.ItemList:RefreshScrollFrame()
+		if ns.db.debug then
+			-- Diagnostics must never cost the filter itself.
+			pcall(saveShown, matches, status)
+		end
 
 		-- Blizzard only asks for the next page while rows are on screen near the end of the
 		-- list. With few or no matches so far that never happens, so ask for it here.
@@ -138,6 +237,14 @@ function ns.AttachFilter()
 			applied[key] = value
 		end
 		ns.db.debugLog = {}
+	end)
+
+	-- Diagnostic only, so a client without this method must not cost the filter.
+	pcall(hooksecurefunc, AuctionHouseFrame, "SendBrowseQuery", function(_, ...)
+		if ns.db.debug then
+			local ok, query = pcall(describeQuery, ...)
+			lastQuery = ok and query or { failed = tostring(query) }
+		end
 	end)
 
 	-- Blizzard calls this with a list when a further page arrives, and with nothing when

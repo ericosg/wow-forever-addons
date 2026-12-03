@@ -125,6 +125,11 @@ t.check(
 	ns.db.debugLog and ns.db.debugLog[1] and ns.db.debugLog[1].lines[2] == "+1 Spirit",
 	"with debug on, the tooltip read for each new item is logged"
 )
+local saved = ns.db.lastSearch
+t.check(
+	saved and saved.shown == 1 and saved.rows[1] and saved.rows[1]:find("Spirit 1", 1, true) ~= nil,
+	"with debug on, the rows the filter shows are saved (got " .. tostring(saved and saved.rows[1]) .. ")"
+)
 ns.db.debug = false
 ns.ClearMinimums()
 t.flushTimers("scenario")

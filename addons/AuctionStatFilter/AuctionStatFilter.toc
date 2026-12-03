@@ -2,7 +2,7 @@
 ## Title: Auction Stat Filter
 ## Notes: Filter auction house browse results by minimum item stats.
 ## Author: Eric
-## Version: 0.1.0
+## Version: 0.1.1
 ## Category: Auction House
 ## SavedVariables: AuctionStatFilterDB
 
