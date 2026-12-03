@@ -17,7 +17,7 @@ python tools\wowapi.py C_Spell.GetSpellInfo   # signature, returns, secret flags
 ## Target client (verified 2026-11-25)
 - Install: `C:\Program Files (x86)\World of Warcraft\_forever_\` (launcher product `wowf`)
 - Addons dir: `...\_forever_\Interface\AddOns\` (writable without admin)
-- Build **1.60.1.71091**, `## Interface: 16001`, locale enUS. Current build: `Version` column of `C:\Program Files (x86)\World of Warcraft\.build.info`
+- Build **1.60.1.71091** when the KB was built; 1.60.1.71139 on 2026-12-03 (`reference/` not refreshed since). `## Interface: 16001`, locale enUS. Current build: `Version` column of `C:\Program Files (x86)\World of Warcraft\.build.info`
 - Retail-engine client (Mainline family, game type `camelot`/`forever`, `WOW_PROJECT_ID == WOW_PROJECT_CAMELOT == 18`, API close to retail 12.1.5) with Classic-style content
 - SavedVariables: `...\_forever_\WTF\Account\<ACCOUNT>\SavedVariables\` (account folder name: `CLAUDE.local.md`, or list `...\WTF\Account\`)
 - `...\_forever_\Errors\` holds client crash reports, not addon Lua errors. Addon errors come from ForeverDevKit (below)
@@ -27,9 +27,11 @@ python tools\wowapi.py C_Spell.GetSpellInfo   # signature, returns, secret flags
 - `addons/ForeverDevKit/` - dev aid: saves Lua errors, blocked actions, an event trace and API probe results to SavedVariables. Proven in game
 - `addons/AuctionStatFilter/` - first real addon, verified in game; the model for structure, a scenario test and a diagnostic log
 - `addons/AuctionSuffixPrice/` - Sell tab: prices and lists random-suffix items against the same suffix. Verified in game; its test carries a miniature of Blizzard's sell frame and price list
+- `addons/CharacterJournal/` - read-only record of the character (gear, bags, bank, quests, stats, recipes, journal of events, auction searches) saved to SavedVariables for reading outside the game. Verified in game 2026-12-03. Read it with `tools\bin\lua5.1.exe tools\journal.lua <command>` after setting `JOURNAL_SV` (commands at the top of that file); the model for a collector-per-section design where one failing section costs nothing else
 - `kb/` - knowledge base: essentials, blueprint, workflow, open questions, and long research references
 - `reference/` - read-only checkouts of Blizzard's UI source and API dumps for this build (`forever` branches). Not ours, not versioned; never edit. Recreate with `tools\update-reference.ps1`
 - `tools/wowapi.py` - offline API lookup over `reference/`
+- `tools/journal.lua` - prints parts of CharacterJournal's saved record as compact text
 - `tools/check.ps1` - the offline gate: luacheck (knows every global on Forever), StyLua, TOC and XML validation, Lua 5.1 smoke test plus each addon's scenario
 - `tools/new-addon.ps1 -Name Foo -Title "Foo" -Notes "..."` - scaffolds from the house template, registers it in `.luacheckrc`, deploys
 - `tools/deploy.ps1` - junctions addons into the game's AddOns folder (edits are live)
@@ -87,4 +89,6 @@ Every addon in this repo must work **installed alone, and installed together wit
 ## Addon ideas / backlog
 - Coexistence debt: AuctionStatFilter currently owns `AuctionHouseFrame.BrowseResultsFrame.browseResults` and the dock position right of the auction house by itself. Before a second addon filters the browse list or docks a panel there, build the shared mechanism described in `kb\02-addon-blueprint.md` ("Coexistence") and move AuctionStatFilter onto it.
 - Coexistence note: AuctionSuffixPrice wraps the data provider of `AuctionHouseFrame.ItemSellList` and hooks `AuctionHouseFrame.ItemSellFrame` (Sell tab only; AuctionStatFilter does not touch either). A second addon that filters or annotates the sell list must share that through one mechanism, as for the browse list.
+- Coexistence note: CharacterJournal hooks `AuctionHouseFrame.SendBrowseQuery` and `BrowseResultsFrame.OnBrowseSearchStarted` / `UpdateBrowseResults` to read the list as shown. It never writes to them, so it needs no shared mechanism; keep it read-only.
+- CharacterJournal ideas: mail, the item behind an auction purchase, required skill of unlearned recipes, a note on what the player wants next. None requested yet.
 - AuctionStatFilter: more stats ("Equip:" effects such as attack power and spell power, armor), a price cap, saved presets. Offered to the user 2026-11-25; none chosen yet.

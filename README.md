@@ -8,7 +8,8 @@ Addons for the **World of Warcraft: Forever** client (patch 1.60.1, `## Interfac
 |---|---|---|
 | [AuctionStatFilter](addons/AuctionStatFilter) | Filters the auction house browse list by minimum item stats ("at least 6 Agility"), on top of Blizzard's own search and filters. | Verified in game |
 | [AuctionSuffixPrice](addons/AuctionSuffixPrice) | On the Sell tab, prices and lists a random-suffix item ("Superior Tunic of Agility") against auctions of the same suffix only, instead of every variant of the base item. | Verified in game |
-| [ForeverDevKit](addons/ForeverDevKit) | Development aid: saves Lua errors, blocked actions, an event trace and answers to API "probes" into SavedVariables, so they can be read from disk after `/reload`. | Verified in game |
+| [CharacterJournal](addons/CharacterJournal) | Saves a readable record of your character to disk on every `/reload`: gear with stats, bags, bank, quests, skills, recipes, reputation, a journal of events and your recent auction searches. Read-only. Made so you can talk your character over with an AI assistant, or script against it. | Verified in game |
+| [ForeverDevKit](addons/ForeverDevKit) | Development aid: saves Lua errors, blocked actions, addons being disabled, an event trace and answers to API "probes" into SavedVariables, so they can be read from disk after `/reload`. | Verified in game |
 
 ### Installing an addon
 
@@ -34,6 +35,7 @@ Windows, PowerShell. Python 3 and git are required.
 | `tools\update-reference.ps1` | Fetches the `forever` branches of [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source) and [Ketho/BlizzardInterfaceResources](https://github.com/Ketho/BlizzardInterfaceResources) into `reference/` and rebuilds the indexes. Run this first, and after every client patch. |
 | `python tools\wowapi.py <name>` | Offline lookup of any API: signature, returns, secret-value flags. |
 | `tools\check.ps1 [Addon]` | The offline gate: luacheck against the list of globals that actually exist on Forever, StyLua, TOC and XML validation, and a Lua 5.1 smoke test that loads the addon against a fake client. |
+| `tools\bin\lua5.1.exe tools\journal.lua <command>` | Prints parts of the record saved by CharacterJournal (gear, bags, quests, recipes, auction searches) as compact text. See [its README](addons/CharacterJournal/README.md). |
 | `tools\new-addon.ps1 -Name Foo` | Scaffolds an addon from the house template. |
 | `tools\deploy.ps1` | Junctions every addon into the game's AddOns folder. |
 

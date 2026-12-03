@@ -146,6 +146,23 @@ The taint name is the addon's name. Code compiled with `loadstring` (ForeverDevK
   - ForeverDevKit was disabled for the runs above, so they have no error record; none were visible to the user. Later sessions with ForeverDevKit, AuctionStatFilter and AuctionSuffixPrice loaded together recorded 0 Lua errors and 0 blocked actions.
   - Stackable items (trade goods, fish) placed on the Sell tab go to `CommoditiesSellFrame` / `CommoditiesSellList`, not `ItemSellFrame` / `ItemSellList`; hooks on the item frames never see them.
 
+- Character data (observed 2026-12-03 with CharacterJournal, build 71139, level 33 hunter, 0 Lua errors and 0 blocked actions):
+  - **Bank:** the retail tab model. With the bank window open, `C_Container.GetContainerNumSlots` is non-zero for indices 6, 7 and 8 (`CharacterBankTab_1..3`: 48, 10 and 8 slots here); `-2`, `-3` and the account tabs returned nothing. The keyring is container `-1` (32 slots). Carried bags are 0 to 5, 5 being the reagent bag.
+  - **Unit stats out of combat are readable:** `UnitStat`, `UnitArmor`, `UnitAttackPower`, `UnitRangedAttackPower`, `UnitDamage`, `UnitRangedDamage`, the crit, dodge, parry and haste getters, `UnitHealthMax`, `UnitPowerMax`. Guard with `issecretvalue` and keep the last readable set for combat.
+  - **Tooltips are the item:** `C_TooltipInfo.GetInventoryItem("player", slot)` and `GetBagItem(bag, slot)` (bank tabs included) return the real stat lines of random-suffix items (`+9 Agility`).
+  - **`C_TooltipInfo.GetItemKey` omits suffix stats on weapons.** For a suffixed weapon in the auction browse list the key tooltip has the damage lines but no `+N` stat lines; `C_Item.GetItemStats(C_AuctionHouse.GetItemKeySampleLink(key))` has them (keys are the `ITEM_MOD_*_SHORT` global string names, plus `ITEM_MOD_DAMAGE_PER_SECOND_SHORT`). Suffixed armor has them in the key tooltip.
+  - **`C_Item.GetItemInfoInstant` reports `INVTYPE_NON_EQUIP_IGNORE`**, not an empty string, as the equip location of recipes, food, trade goods and quest items.
+  - **Quests:** `C_QuestLog.GetAllCompletedQuestIDs()` returned 350 IDs; `C_QuestLog.GetTitleForQuestID` had 347 titles after `RequestLoadQuestByID` on the missing ones. `QUEST_TURNED_IN` fires with the experience and money reward.
+  - **Skills:** `C_SkillInfo.GetSkillLineInfo` lists each profession twice (same name and rank); weapon skills, armor proficiencies and languages once.
+  - **Talents:** `C_ClassTalents.GetActiveConfigID()` returns a config, and `C_Traits.GetConfigInfo` / `GetTreeNodes` / `GetNodeInfo` / `GetEntryInfo` / `GetDefinitionInfo` walk it to spell names and ranks.
+  - **Professions:** with a profession window open, `C_TradeSkillUI.GetAllRecipeIDs()` lists learned and unlearned recipes (275 for Engineering), `GetRecipeInfo` gives `learned` and `relativeDifficulty`, and `GetRecipeSchematic(id, false).reagentSlotSchematics` the reagents. `GetBaseProfessionInfo()` and `GetChildProfessionInfo()` report `skillLevel` 0; take the level from `C_SkillInfo`. Smelting is a recipe list under Mining.
+  - **`PLAYER_LOGOUT` on a real quit fires after the character has left the world:** `GetMoney()` and `UnitXP("player")` both returned 0. On `/reload` they are still correct. Do not collect player data in `PLAYER_LOGOUT` without checking; collect on events and keep the last good copy.
+  - **`PLAYER_DEAD` can fire twice** for one death, a second apart (seen in a battleground).
+  - **`CHAT_MSG_LOOT` carries other players' loot** in a group or battleground ("Name Surname creates: [...]"); the player's own lines start with "You ".
+  - **Auction house:** `AuctionHouseFrame:SendBrowseQuery` triggers `BrowseSearchStarted` before it returns, so a `hooksecurefunc` on it runs after the browse frame's `OnBrowseSearchStarted`. The favourites list (`QueryAll`) triggers the same event with no query. `AUCTION_HOUSE_PURCHASE_COMPLETED` arrived with auction ID 0; `AUCTION_HOUSE_AUCTION_CREATED` with a real ID.
+  - `C_AddOns.GetAddOnMetadata(name, "Version")` reflected a TOC version edited while the client was running after a `/reload`; new files in a TOC still need a restart.
+- Addons being disabled (2026-12-01): the Blizzard popups for a forbidden or slow addon (`ADDON_ACTION_FORBIDDEN`, `ADDON_PERFORMANCE_SPECIFIC_ERROR`) have a **Disable** button that calls `C_AddOns.DisableAddOn(name)` for every character and reloads the UI. An addon that "disappeared" was probably disabled this way; ForeverDevKit 0.2.0 records such popups and calls in `ForeverDevKitDB.incidents`. `/console taintLog 1` does not persist across client restarts.
+
 ## 7. Pre-flight checklist
 
 1. TOC has `## Interface: 16001`; SavedVariables are prefixed with the addon name.

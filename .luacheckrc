@@ -9830,3 +9830,8 @@ files["addons/ForeverDevKit/Probes.lua"] = { ignore = { "631" } } -- one probe p
 files["addons/AuctionStatFilter/**"] = { globals = { "AuctionStatFilterDB", "SLASH_AUCTIONSTATFILTER1" } }
 files["addons/*/tests/**"] = { max_line_length = false } -- offline scenarios run by tools/smoke.lua
 files["addons/AuctionSuffixPrice/**"] = { globals = { "AuctionSuffixPriceDB", "SLASH_AUCTIONSUFFIXPRICE1", "SLASH_AUCTIONSUFFIXPRICE2" } }
+-- CharacterJournal reads (never writes) AuctionStatFilter's saved minimums when that addon is installed.
+files["addons/CharacterJournal/**"] = {
+	globals = { "CharacterJournalDB", "SLASH_CHARACTERJOURNAL1", "SLASH_CHARACTERJOURNAL2" },
+	read_globals = { "AuctionStatFilterDB" },
+}

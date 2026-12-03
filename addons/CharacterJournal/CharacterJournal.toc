@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Character Journal
+## Notes: Saves a readable record of your character (gear, bags, bank, quests, stats, auction searches) to disk.
+## Author: Eric
+## Version: 0.2.5
+## OptionalDeps: AuctionStatFilter
+## SavedVariables: CharacterJournalDB
+
+CharacterJournal.lua
+Items.lua
+Collect.lua
+Journal.lua
+Professions.lua
+Auction.lua
